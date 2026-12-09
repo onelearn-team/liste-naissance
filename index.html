@@ -175,7 +175,7 @@ $("sort").addEventListener("change",e=>{S.sort=e.target.value;render()});
 
 function card(it){
   const img=safeImg(it.image),url=safeUrl(it.url),p=num(it.price);
-  return `<article class="card" data-id="${esc(it.id)}"><div class="ph${img?"":" none"}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:gift}<span class="tag">${esc(it.category||"Autre")}</span>${it.big||it.fav?`<span class="fav${it.big?" big":""}">${it.big?"Très beau cadeau":"Coup de cœur"}</span>`:""}</div>
+  return `<article class="card" data-id="${esc(it.id)}"><div class="ph${img?"":" none"}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('none');this.remove()">`:gift}<span class="tag">${esc(it.category||"Autre")}</span>${it.big||it.fav?`<span class="fav${it.big?" big":""}">${it.big?"Très beau cadeau":"Coup de cœur"}</span>`:""}</div>
   <div class="body"><h3>${esc(it.title)}</h3>${p!=null?`<span class="price">${esc(eur(p))}</span>`:""}
   ${it.desc?`<p class="desc">${esc(it.desc)}</p>`:""}${url?`<a class="ext" href="${esc(url)}" target="_blank" rel="noopener">Voir le produit ↗</a>`:""}
   ${PARENTS?"":`<div class="foot"><button class="btn" data-a="gift">Je l'offre</button></div>`}</div></article>`}
