@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fdfbf7,#1c1916);--card:light-dark(#ffffff,#26221e);--sand:light-dark(#f3ece1,#2e2924);--beige:light-dark(#e4d7c4,#4a4138);--ink:light-dark(#3a322b,#efe6da);--soft:light-dark(#7d7266,#b3a796);--act:light-dark(#8a735c,#cdb79c);--actink:light-dark(#fff,#1c1916);--blush:light-dark(#f2dfd6,#4a3832);--line:light-dark(#ece3d6,#38322c)}
+:root{color-scheme:light;--bg:#fdfaf6;--card:#ffffff;--sand:#f5ede2;--beige:#e8dccb;--ink:#4a3f36;--soft:#8c7f72;--act:#b59a7e;--actink:#fff;--blush:#f6e6df;--line:#efe6da}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:500;line-height:1.05;margin:0;text-wrap:balance}
@@ -66,6 +66,7 @@ main{max-width:1240px;margin:auto;padding:24px max(5vw,16px) 64px}
 .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1;border-top:1px solid var(--line)}
 .body h3{font-size:24px}
 .price{font-weight:500;white-space:nowrap}
+.qty{font-size:14px;color:var(--act)}
 .desc{color:var(--soft);font-size:15px;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ext{color:var(--act);font-size:15px;text-underline-offset:3px;align-self:flex-start;padding:6px 0}
 .foot{margin-top:auto;padding-top:8px}
@@ -128,6 +129,7 @@ dialog::backdrop{background:rgba(40,32,24,.4)}
 <dialog id="dGift"><form class="d" id="fGift" method="dialog">
   <h2>Je l'offre</h2>
   <p style="margin:0;font-weight:500" id="gItem"></p>
+  <label id="gQtyW" class="hide" style="display:grid;gap:4px;font-size:14px;color:var(--soft)">Combien en offrez-vous ? <span id="gQtyH"></span><input id="gQty" type="number" min="1" value="1" inputmode="numeric" style="font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 12px;color:var(--ink);max-width:120px"></label>
   <p style="margin:0;color:var(--soft)">Le cadeau disparaîtra de la liste pour les autres. Les parents, eux, ne sauront pas ce que vous avez choisi : la surprise reste entière.</p>
   <p class="err" id="gErr"></p>
   <div class="acts"><button type="button" class="btn ghost" data-close>Annuler</button><button class="btn" id="gOk">Confirmer</button></div>
@@ -152,7 +154,10 @@ const eur=n=>n==null?"":new Intl.NumberFormat("fr-FR",{style:"currency",currency
 const safeUrl=u=>/^https:\/\//i.test(u||"")?u:"";
 const safeImg=u=>{u=String(u||"").trim();return /^https:\/\//i.test(u)||(/^img\/[\w.-]+$/i.test(u))?u:""};
 const PARENTS=location.hash==="#parents";
-const S={items:[],reserved:new Set(),cat:"Tous",q:"",sort:"list",loaded:false};
+const S={items:[],reserved:new Set(),taken:{},cat:"Tous",q:"",sort:"list",loaded:false};
+const left=i=>Math.max(0,(i.qty||1)-(S.taken[i.id]||0));
+const myTok=id=>{const v=mine[id];return Array.isArray(v)?v:v?[{t:v,q:1}]:[]};
+const myQty=id=>myTok(id).reduce((a,x)=>a+(x.q||1),0);
 let mine={};try{mine=JSON.parse(localStorage.getItem("ln-resa")||"{}")||{}}catch(e){}
 const saveMine=()=>{try{localStorage.setItem("ln-resa",JSON.stringify(mine))}catch(e){}};
 let cur=null,askFn=null;
@@ -177,6 +182,7 @@ function card(it){
   const img=safeImg(it.image),url=safeUrl(it.url),p=num(it.price);
   return `<article class="card" data-id="${esc(it.id)}"><div class="ph${img?"":" none"}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('none');this.remove()">`:gift}<span class="tag">${esc(it.category||"Autre")}</span>${it.big||it.fav?`<span class="fav${it.big?" big":""}">${it.big?"Très beau cadeau":"Coup de cœur"}</span>`:""}</div>
   <div class="body"><h3>${esc(it.title)}</h3>${p!=null?`<span class="price">${esc(eur(p))}</span>`:""}
+  ${(it.qty||1)>1?`<span class="qty">${PARENTS?`Quantité souhaitée : ${it.qty}`:`Encore ${left(it)} sur ${it.qty}`}</span>`:""}
   ${it.desc?`<p class="desc">${esc(it.desc)}</p>`:""}${url?`<a class="ext" href="${esc(url)}" target="_blank" rel="noopener">Voir le produit ↗</a>`:""}
   ${PARENTS?"":`<div class="foot"><button class="btn" data-a="gift">Je l'offre</button></div>`}</div></article>`}
 
@@ -198,9 +204,9 @@ function render(){
   if(!total){em.innerHTML="<h2>La liste arrive bientôt</h2><p>Les parents n'ont pas encore ajouté de cadeaux.</p>";em.classList.remove("hide")}
   else if(!v.length){const all=!free&&!PARENTS;em.innerHTML=`<h2>${all?"Tout a été offert, merci !":"Rien ici"}</h2><p>${all?"Tous les cadeaux de la liste ont trouvé preneur.":"Essayez une autre catégorie ou une autre recherche."}</p>`;em.classList.remove("hide")}
   else em.classList.add("hide");
-  const my=PARENTS?[]:S.items.filter(i=>mine[i.id]&&S.reserved.has(i.id));
+  const my=PARENTS?[]:S.items.filter(i=>myTok(i.id).length);
   $("mine").classList.toggle("hide",!my.length);
-  $("mineL").innerHTML=my.map(i=>`<li data-id="${esc(i.id)}"><span>${esc(i.title)}${num(i.price)!=null?" · "+esc(eur(num(i.price))):""}</span><span>${safeUrl(i.url)?`<a class="link" href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener">Acheter</a>`:""}<button class="link" data-a="cancel">Annuler</button></span></li>`).join("");
+  $("mineL").innerHTML=my.map(i=>`<li data-id="${esc(i.id)}"><span>${myQty(i.id)>1?esc(myQty(i.id))+" × ":""}${esc(i.title)}${num(i.price)!=null?" · "+esc(eur(num(i.price))):""}</span><span>${safeUrl(i.url)?`<a class="link" href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener">Acheter</a>`:""}<button class="link" data-a="cancel">Annuler</button></span></li>`).join("");
 }
 
 async function post(body){
@@ -209,15 +215,17 @@ async function post(body){
 }
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const host=b.closest("[data-id]");const it=host&&S.items.find(i=>i.id===host.dataset.id);if(!it)return;
-  if(b.dataset.a==="gift"){cur=it;$("gItem").textContent=it.title+(num(it.price)!=null?" · "+eur(num(it.price)):"");$("gErr").textContent="";$("dGift").showModal()}
+  if(b.dataset.a==="gift"){cur=it;$("gItem").textContent=it.title+(num(it.price)!=null?" · "+eur(num(it.price)):"");$("gErr").textContent="";const r=left(it);$("gQtyW").classList.toggle("hide",r<=1);$("gQty").max=r;$("gQty").value=1;$("gQtyH").textContent=`(${r} encore disponible${r>1?"s":""})`;$("dGift").showModal()}
   if(b.dataset.a==="cancel")ask("Annuler votre réservation ?",`« ${it.title} » redeviendra visible pour les autres.`,async()=>{
-    try{const r=await post({action:"annuler",id:it.id,token:mine[it.id]});
-      if(r.ok||r.error==="introuvable"){delete mine[it.id];saveMine();S.reserved.delete(it.id);render();toast("Réservation annulée")}else toast("Annulation impossible, réessayez")}
+    try{for(const x of myTok(it.id)){await post({action:"annuler",id:it.id,token:x.t})}
+      delete mine[it.id];saveMine();load(false);toast("Réservation annulée")}
     catch(x){toast("Connexion impossible, réessayez")}})});
 
 $("fGift").addEventListener("submit",async e=>{e.preventDefault();const it=cur;if(!it)return;const ok=$("gOk");ok.disabled=true;$("gErr").textContent="";
-  try{const r=await post({action:"reserver",id:it.id});
-    if(r.ok){mine[it.id]=r.token;saveMine();S.reserved.add(it.id);$("dGift").close();render();toast("Merci ! Ce cadeau vous est réservé")}
+  const qty=Math.max(1,Math.min(left(it)||1,parseInt($("gQty").value,10)||1));
+  try{const r=await post({action:"reserver",id:it.id,qty});
+    if(r.ok){mine[it.id]=[...myTok(it.id),{t:r.token,q:r.qty||qty}];saveMine();S.taken[it.id]=(S.taken[it.id]||0)+(r.qty||qty);if(left(it)<=0)S.reserved.add(it.id);$("dGift").close();render();toast("Merci ! Ce cadeau vous est réservé")}
+    else if(r.error==="plus_assez"){S.taken[it.id]=(it.qty||1)-(r.remaining||0);render();$("gErr").textContent=`Il n'en reste plus que ${r.remaining}. Ajustez la quantité.`;$("gQty").max=r.remaining}
     else if(r.error==="deja_reserve"){S.reserved.add(it.id);render();$("gErr").textContent="Quelqu'un vient tout juste de le réserver. Choisissez une autre idée !"}
     else $("gErr").textContent="La réservation n'a pas pu être enregistrée. Réessayez dans un instant.";
   }catch(x){$("gErr").textContent="Connexion impossible. Vérifiez votre réseau et réessayez."}
@@ -229,8 +237,8 @@ async function load(first){
     const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),15000);
     const r=await fetch(API,{signal:ctl.signal});clearTimeout(t);
     const d=await r.json();
-    S.items=(d.items||[]).map(i=>({...i,id:String(i.id)}));S.reserved=new Set((d.reserved||[]).map(String));
-    for(const id of Object.keys(mine))if(!S.reserved.has(id)){delete mine[id]}saveMine();
+    S.items=(d.items||[]).map(i=>({...i,id:String(i.id)}));S.reserved=new Set((d.reserved||[]).map(String));S.taken=d.taken||{};
+    for(const id of Object.keys(mine))if(!S.taken[id]){delete mine[id]}saveMine();
     setHead(d.settings);S.loaded=true;render();
   }catch(x){if(first){$("stat").textContent="La liste ne répond pas pour l'instant. Rechargez la page dans un moment."}}
 }
