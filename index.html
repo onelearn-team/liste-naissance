@@ -71,6 +71,9 @@ main{max-width:1240px;margin:auto;padding:24px max(5vw,16px) 64px}
 .ext{color:var(--act);font-size:15px;text-underline-offset:3px;align-self:flex-start;padding:6px 0}
 .foot{margin-top:auto;padding-top:8px}
 .foot .btn{width:100%;white-space:nowrap}
+.card.done{opacity:.55;filter:grayscale(.8)}
+.card.done .ext{pointer-events:none}
+.taken{display:block;text-align:center;padding:12px;border-radius:999px;background:var(--sand);color:var(--soft);font-size:15px}
 .empty{text-align:center;padding:56px 16px;color:var(--soft);border:1px dashed var(--beige);border-radius:18px}
 .empty h2{font-size:30px;color:var(--ink);margin-bottom:8px}
 footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
@@ -179,18 +182,18 @@ $("q").addEventListener("input",e=>{S.q=e.target.value.trim().toLowerCase();rend
 $("sort").addEventListener("change",e=>{S.sort=e.target.value;render()});
 
 function card(it){
-  const img=safeImg(it.image),url=safeUrl(it.url),p=num(it.price);
-  return `<article class="card" data-id="${esc(it.id)}"><div class="ph${img?"":" none"}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('none');this.remove()">`:gift}<span class="tag">${esc(it.category||"Autre")}</span>${it.big||it.fav?`<span class="fav${it.big?" big":""}">${it.big?"Très beau cadeau":"Coup de cœur"}</span>`:""}</div>
+  const img=safeImg(it.image),url=safeUrl(it.url),p=num(it.price),done=!PARENTS&&S.reserved.has(it.id);
+  return `<article class="card${done?" done":""}" data-id="${esc(it.id)}"><div class="ph${img?"":" none"}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('none');this.remove()">`:gift}<span class="tag">${esc(it.category||"Autre")}</span>${it.big||it.fav?`<span class="fav${it.big?" big":""}">${it.big?"Très beau cadeau":"Coup de cœur"}</span>`:""}</div>
   <div class="body"><h3>${esc(it.title)}</h3>${p!=null?`<span class="price">${esc(eur(p))}</span>`:""}
   ${(it.qty||1)>1?`<span class="qty">${PARENTS?`Quantité souhaitée : ${it.qty}`:`Encore ${left(it)} sur ${it.qty}`}</span>`:""}
   ${it.desc?`<p class="desc">${esc(it.desc)}</p>`:""}${url?`<a class="ext" href="${esc(url)}" target="_blank" rel="noopener">Voir le produit ↗</a>`:""}
-  ${PARENTS?"":`<div class="foot"><button class="btn" data-a="gift">Je l'offre</button></div>`}</div></article>`}
+  ${PARENTS?"":done?`<div class="foot"><span class="taken">Déjà offert par un proche</span></div>`:`<div class="foot"><button class="btn" data-a="gift">Je l'offre</button></div>`}</div></article>`}
 
 function render(){
   renderChips();
   if(!S.loaded)return;
   const total=S.items.length,free=S.items.filter(i=>!S.reserved.has(i.id)).length;
-  let v=S.items.filter(i=>PARENTS||!S.reserved.has(i.id));
+  let v=S.items.slice();
   if(S.cat!=="Tous")v=v.filter(i=>i.category===S.cat);
   if(S.q)v=v.filter(i=>(i.title+" "+(i.desc||"")+" "+(i.category||"")).toLowerCase().includes(S.q));
   const pr=i=>num(i.price);
@@ -198,6 +201,7 @@ function render(){
   else if(S.sort==="desc")v.sort((a,b)=>(pr(b)??-1)-(pr(a)??-1));
   else if(S.sort==="fav")v.sort((a,b)=>((b.big?2:0)+(b.fav?1:0))-((a.big?2:0)+(a.fav?1:0))||a.order-b.order);
   else v.sort((a,b)=>a.order-b.order);
+  if(!PARENTS)v.sort((a,b)=>(S.reserved.has(a.id)?1:0)-(S.reserved.has(b.id)?1:0));
   $("stat").textContent=PARENTS?`${total} cadeau${total>1?"x":""} dans la liste`:total?`${free} idée${free>1?"s":""} encore disponible${free>1?"s":""}`:"";
   $("grid").innerHTML=v.map(card).join("");
   const em=$("empty");
